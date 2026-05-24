@@ -1,0 +1,75 @@
+{
+  "name": "Lead Machine Automation",
+  "flow": [
+    {
+      "id": 1,
+      "module": "gateway:CustomWebHook",
+      "name": "Lead Form Webhook",
+      "parameters": {
+        "hook": "your-webhook-url",
+        "maxResults": 1
+      }
+    },
+    {
+      "id": 2,
+      "module": "google-sheets:addRow",
+      "name": "Save Lead to Google Sheets",
+      "parameters": {
+        "spreadsheetId": "YOUR_SPREADSHEET_ID",
+        "sheetId": "Leads",
+        "values": {
+          "Name": "{{1.name}}",
+          "Email": "{{1.email}}",
+          "Message": "{{1.message}}",
+          "Source": "{{1.source}}",
+          "Timestamp": "{{now}}",
+          "Status": "New"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "openai:createCompletion",
+      "name": "Generate Personalized Email",
+      "parameters": {
+        "model": "gpt-4",
+        "messages": [
+          {
+            "role": "system",
+            "content": "You are a helpful business development assistant. Write a warm, personalized follow-up email based on the lead's message. Keep it under 150 words. Sound human, not robotic. End with a soft CTA to schedule a call."
+          },
+          {
+            "role": "user",
+            "content": "Lead name: {{1.name}}\nLead message: {{1.message}}\nWrite a follow-up email."
+          }
+        ],
+        "temperature": 0.8
+      }
+    },
+    {
+      "id": 4,
+      "module": "gmail:sendEmail",
+      "name": "Send Personalized Email",
+      "parameters": {
+        "to": "{{1.email}}",
+        "subject": "Re: Your inquiry — let's talk!",
+        "body": "Hi {{1.name}},\n\n{{3.choices[0].message.content}}\n\nBest regards",
+        "from": "your-email@gmail.com"
+      }
+    },
+    {
+      "id": 5,
+      "module": "slack:createMessage",
+      "name": "Notify Team on Slack",
+      "parameters": {
+        "channel": "#leads",
+        "text": "🔥 New lead!\n*Name:* {{1.name}}\n*Email:* {{1.email}}\n*Message:* {{1.message}}\n✅ Personalized email sent automatically"
+      }
+    }
+  ],
+  "metadata": {
+    "version": 1,
+    "scenario": "Lead Machine — Form to Follow-up in 60 seconds",
+    "tools": ["Make.com", "OpenAI GPT-4", "Google Sheets", "Gmail", "Slack"]
+  }
+}
